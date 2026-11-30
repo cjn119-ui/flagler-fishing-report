@@ -141,3 +141,9 @@ Smith Creek 8720833 is an inland tide reference; its timings and interpolated mo
 Forecast location is Flagler Beach (29.4738, -81.131), resolved through NWS `/points` to JAX 89,29 during the September 30 audit. KFIN remains the separate airport observation. Current-score weights are exactly 45/35/20 for wind/rain/seas, renormalized over known dimensions, rounded once, then constrained by the worst-rule status band. Daily scores use 55/45 for daytime wind/rain. Window weather maxima use every intersecting forecast interval, while tide/light quality uses 30-minute midpoints. Skip-level forecast weather excludes a candidate. Tides are requested in GMT and formatted in New York time, preventing ambiguous repeated local hours.
 
 Sunrise/sunset references were checked against the U.S. Naval Observatory on September 30 and both solstices, within one minute. Summer sunsets belong to the same New York date even when the UTC date is the following day. Report daylight windows stop at sunset; an evening window is omitted when sunset precedes its 6 PM start.
+
+---
+
+## About this project
+
+This repository is the **public, deployed application**; its supporting analysis and iOS packaging work is documented in the portfolio. Implementation was substantially AI-assisted (Claude Code and Codex) under my requirements, design direction, testing and review; see [authorship and verification notes](https://github.com/cjn119-ui/ai-engineering-portfolio/blob/main/docs/contributions.md). Part of my [AI engineering portfolio](https://github.com/cjn119-ui/ai-engineering-portfolio) ([site](https://cjn119-ui.github.io/ai-engineering-portfolio/)).
