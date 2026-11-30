@@ -6,7 +6,7 @@
 
 ![The Today screen: the day's rating, best time window, conditions and target fish](docs/img/today.png)
 
-## What I built
+## What it does
 
 1. **The app.** An installable web app that rates 11 beach, pier and inland spots from St. Augustine to Flagler Beach as GO, MAYBE or SKIP. For each spot it shows the best times to go, the fish in season, and closures like piers under repair.
 2. **The data pipeline.** A scheduled job pulls forecasts, alerts, buoy readings, wave data and tide predictions from the National Weather Service, NOAA and SECOORA, builds a static data feed, and publishes the site. If the main forecast source is down, it switches to a labeled backup.
@@ -63,15 +63,15 @@ The survey data needed real cleanup before the app could use it:
 
 Full audit with counts and NOAA sources: [docs/data-qa-mrip.md](docs/data-qa-mrip.md).
 
-## How I built it
+## How the work was directed
 
-I built this with AI coding agents. I set the goal and the rules, directed the agents, reviewed their work and approved the decisions:
+Implementation and tests were substantially written by AI coding agents (Claude Code, Codex); I defined the requirements and architecture, directed the work, and reviewed and accepted the results. The agents implemented:
 
 - Setting the product rules: what GO means, which safety and freshness checks block it, and the targets it had to hit
 - Approving or rejecting each design decision (recorded with dates in [docs/v5-architecture-decisions.md](docs/v5-architecture-decisions.md))
 - Reviewing the data audit, model test and replay results
 
-Most of the code was written by the agents.
+
 
 ---
 
@@ -146,4 +146,4 @@ Sunrise/sunset references were checked against the U.S. Naval Observatory on Sep
 
 ## About this project
 
-This repository is the **public, deployed application**; its supporting analysis and iOS packaging work is documented in the portfolio. Implementation was substantially AI-assisted (Claude Code and Codex) under my requirements, design direction, testing and review; see [authorship and verification notes](https://github.com/cjn119-ui/ai-engineering-portfolio/blob/main/docs/contributions.md). Part of my [AI engineering portfolio](https://github.com/cjn119-ui/ai-engineering-portfolio) ([site](https://cjn119-ui.github.io/ai-engineering-portfolio/)).
+This repository is the **public, deployed application**; its supporting analysis and iOS packaging work is documented in the portfolio. Part of my [AI engineering portfolio](https://github.com/cjn119-ui/ai-engineering-portfolio) ([site](https://cjn119-ui.github.io/ai-engineering-portfolio/)).
