@@ -45,11 +45,12 @@ const ageMs = (at, now) => at instanceof Date && Number.isFinite(+at) ? Math.max
  * inputs: { spot, now, forecastUpdated: Date|null, alertsKnown, tidesOk, buoyAt: Date|null, obsAt: Date|null }
  * (buoyAt/obsAt are null when the reading is missing or too old to use.)
  */
-export function biteConfidence({ spot, now, forecastUpdated, alertsKnown, tidesOk, buoyAt, obsAt }) {
+export function biteConfidence({ spot, now, forecastUpdated, backup, alertsKnown, tidesOk, buoyAt, obsAt }) {
   const issues = [];
   const note = (severe, text) => issues.push({ severe, text });
   const fAge = ageMs(forecastUpdated, now);
-  if (fAge == null) note(false, "Forecast issue time unknown.");
+  if (backup) note(false, "NWS forecast is old; using the Open-Meteo backup.");
+  else if (fAge == null) note(false, "Forecast issue time unknown.");
   else if (fAge > 6 * HOUR) note(true, `Forecast is ${Math.round(fAge / HOUR)} h old.`);
   else if (fAge > 3 * HOUR) note(false, `Forecast is ${Math.round(fAge / HOUR)} h old.`);
   if (!alertsKnown) note(true, "Current alerts unverified.");

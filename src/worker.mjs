@@ -7,6 +7,7 @@ const MAX_SOURCE_BYTES = 512_000;
 const USER_AGENT = "FlaglerFishingReport/1.0 (read-only public data sources)";
 const APPROVED_HOSTS = new Set([
   "api.weather.gov",
+  "api.open-meteo.com",
   "www.ndbc.noaa.gov",
   "api.tidesandcurrents.noaa.gov",
   "captainexperiences.com",
@@ -14,6 +15,8 @@ const APPROVED_HOSTS = new Set([
 const NWS_FORECAST_URL = "https://api.weather.gov/gridpoints/JAX/89,29/forecast";
 const NWS_ALERTS_URL = "https://api.weather.gov/alerts/active?point=29.4738,-81.131";
 const NWS_CWF_LIST_URL = "https://api.weather.gov/products/types/CWF/locations/JAX";
+const BACKUP_DAILY_URL = "https://api.open-meteo.com/v1/forecast?latitude=29.4738&longitude=-81.131&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=1";
+const FORECAST_STALE_MS = 12 * 3600_000;
 const NDBC_URL = "https://www.ndbc.noaa.gov/data/realtime2/41117.txt";
 const NOAA_TIDES_URL = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter";
 const CAPTAIN_REPORTS_URL = "https://captainexperiences.com/fishing-reports/locations/regions/flagler-beach";
@@ -205,7 +208,26 @@ function rounded(value) {
   return value === null ? null : Math.round(value);
 }
 
+// NWS first; the Open-Meteo model only when NWS is unavailable or has not reissued in 12 hours.
 async function fetchWeatherForecastLive() {
+  const nws = await fetchNwsWeatherForecastLive();
+  if (Date.now() - Date.parse(nws.updated_at || "") <= FORECAST_STALE_MS) return nws;
+  try {
+    const daily = (await fetchJson(BACKUP_DAILY_URL)).daily;
+    const high = number(daily.temperature_2m_max[0]), low = number(daily.temperature_2m_min[0]);
+    if (high === null || low === null) return nws;
+    const now = utcNow();
+    const result = { source: "open-meteo", fetched_at: now, updated_at: now,
+      high_f: rounded(high), high_period: "Today (backup model)", low_f: rounded(low), low_period: "Today (backup model)" };
+    const rain = number(daily.precipitation_probability_max[0]);
+    if (rain !== null) Object.assign(result, { precipitation_probability_pct: rain, precipitation_period: "Today (backup model)" });
+    return result;
+  } catch {
+    return nws;
+  }
+}
+
+async function fetchNwsWeatherForecastLive() {
   try {
     const forecast = await fetchNwsForecast();
     const future = forecast.periods.filter((period) => {

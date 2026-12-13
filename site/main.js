@@ -1,9 +1,9 @@
 import {
   TZ, RULES, OBS_MAX_AGE_MS, BUOY_MAX_AGE_MS, msToMph, cToF, mToFt, parseWindMph, classifyAlert, verdict,
-  sunEvents, seriesFromHilo, pickWindows, windowReason, localDay, isoDay, addDays, nextHours,
-} from "./shared/logic.js?v=catch-20260930b";
-import { GRID_FORECAST, weeklyOutlook, renderWeek, nowScore } from "./shared/week.js?v=catch-20260930b";
-import { biteOutlook, seasonalTargets, biteConfidence } from "./shared/catch.js?v=catch-20260930b";
+  sunEvents, seriesFromHilo, pickWindows, windowReason, localDay, isoDay, addDays, nextHours, hourlyWithBackup,
+} from "./shared/logic.js?v=backup-20261213";
+import { GRID_FORECAST, weeklyOutlook, renderWeek, nowScore } from "./shared/week.js?v=backup-20261213";
+import { biteOutlook, seasonalTargets, biteConfidence } from "./shared/catch.js?v=backup-20261213";
 
 const $ = (id) => document.getElementById(id);
 const NWS = "https://api.weather.gov";
@@ -36,13 +36,14 @@ async function loadObs() {
   const speed = (q) => !q || q.value == null ? null : q.unitCode === "wmoUnit:km_h-1" ? q.value / 1.609344 : q.unitCode === "wmoUnit:m_s-1" ? msToMph(q.value) : null;
   return { at: new Date(p.timestamp), tempF: p.temperature?.value == null ? null : cToF(p.temperature.value), windMph: speed(p.windSpeed), gustMph: speed(p.windGust), dir: p.windDirection?.value ?? null };
 }
-async function loadHourly() {
+async function loadNwsHourly() {
   const props = (await getJson(`${GRID}/forecast/hourly`)).properties;
   return {
     updated: new Date(props.updateTime ?? props.generatedAt),
     periods: props.periods.map((q) => ({ start: new Date(q.startTime), end: new Date(q.endTime), windMph: parseWindMph(q.windSpeed), rainPct: q.probabilityOfPrecipitation?.value ?? null })),
   };
 }
+const loadHourly = () => hourlyWithBackup(loadNwsHourly, getJson, new Date());
 async function loadWeek() {
   const props = (await getJson(GRID_FORECAST)).properties;
   return { days: weeklyOutlook(props.periods, 7, { today: localDay(new Date()) }), updated: new Date(props.updateTime) };
@@ -106,11 +107,11 @@ function stat(root, label, value, unit, detail, { off = false, wide = false, com
 }
 
 const LEVEL_WORD = ["Go", "Caution", "Skip"];
-function renderHours(hourly, now, saved) {
+function renderHours(hourly, now, saved, backup) {
   const ol = $("hours"), sum = $("hours-summary");
   ol.replaceChildren();
   const { slots, worst } = hourly ? nextHours(hourly, now) : { slots: [], worst: null };
-  $("hours-status").textContent = !slots.length ? "" : saved ? "Saved forecast" : "NWS hourly";
+  $("hours-status").textContent = !slots.length ? "" : saved ? "Saved forecast" : backup ? "Open-Meteo backup (NWS forecast is old)" : "NWS hourly";
   if (!slots.length) { sum.textContent = "Hourly forecast unavailable."; return; }
   for (const s of slots) {
     const wind = s.windMph == null ? "no wind data" : `${Math.round(s.windMph)} mph`, rain = s.rainPct == null ? "no rain data" : `${Math.round(s.rainPct)}%`;
@@ -274,7 +275,7 @@ async function refresh() {
     if (cached.length) notes.push(`Saved data: ${cached.join(", ")}.`);
     if (gaps.length && !notes.length) notes.push("Some sources are stale or incomplete.");
     $("coverage").textContent = notes.join(" ");
-    renderHours(hourly, now, cached.includes("forecast"));
+    renderHours(hourly, now, cached.includes("forecast"), hourlyFeed?.backup);
     renderStats({ obs, buoy, rainPct, windMph: forecastAtNow(hourly, now)?.windMph ?? null, tides, now });
     const hazard = alerts.some(a => classifyAlert(a.event) > 0);
     const reason = hazard ? "Suggestions withheld while a caution or warning alert is active. Review the alert above."
@@ -282,7 +283,7 @@ async function refresh() {
       : v.level === 2 ? "Suggestions withheld during Skip-level conditions." : null;
     const events = reason ? null : sunEvents(now);
     const confidenceFor = (spotName) => biteConfidence({
-      spot: spotName, now, forecastUpdated: hourlyFeed?.updated, alertsKnown, tidesOk: !!tides && !cached.includes("tides"),
+      spot: spotName, now, forecastUpdated: hourlyFeed?.updated, backup: hourlyFeed?.backup, alertsKnown, tidesOk: !!tides && !cached.includes("tides"),
       buoyAt: Number.isFinite(buoy?.waveM) ? buoy.at : null, obsAt: obs?.at ?? null,
     });
     prediction = {
