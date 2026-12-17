@@ -6,7 +6,7 @@
 // MAX_REPORT_AGE_MIN (default 240), MAX_EVENING_PREVIEW_AGE_MIN (default 1080).
 import { readFile, appendFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { localDay, parseWindMph, seriesFromHilo, sunEvents, pickWindows, nextHours } from "../site/shared/logic.js";
+import { localDay, parseWindMph, seriesFromHilo, sunEvents, pickWindows, nextHours, hourlyWithBackup } from "../site/shared/logic.js";
 import { biteOutlook } from "../site/shared/catch.js";
 
 const HOURLY_URL = "https://api.weather.gov/gridpoints/JAX/89,29/forecast/hourly";
@@ -159,6 +159,7 @@ async function checkCatch(tides, now, fetchHourly, limits) {
   const hourlyCheck = base("HOURLY");
   const periods = hourly.periods ?? [];
   hourlyCheck.detail = `${periods.length} periods`;
+  if (hourly.backup) hourlyCheck.warn("NWS forecast is old or unreachable; the page is using the Open-Meteo backup");
   hourlyCheck.stamp("updateTime", hourly.updatedAt instanceof Date ? hourly.updatedAt.toISOString() : null, now, 6 * HOUR);
   if (periods.length < 24) hourlyCheck.fail(`only ${periods.length} hourly periods (need at least 24)`);
   const finiteWind = periods.filter((p) => Number.isFinite(p.windMph)).length;
@@ -255,6 +256,18 @@ async function fetchNwsHourly() {
   };
 }
 
+/** What the page will actually show: NWS, or the backup the page itself switches to. */
+async function fetchPageHourly() {
+  const loadNws = async () => { const r = await fetchNwsHourly(); return { ...r, updated: r.updatedAt }; };
+  const loadJson = async (url) => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Error(`${res.status} ${url}`);
+    return res.json();
+  };
+  const hourly = await hourlyWithBackup(loadNws, loadJson, new Date());
+  return { ...hourly, updatedAt: hourly.updated };
+}
+
 async function readJson(path) {
   try { return JSON.parse(await readFile(path, "utf8")); } catch (e) { return e; }
 }
@@ -267,7 +280,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     weather: await readJson(`${dir}live/weather.json`), marine: await readJson(`${dir}live/marine.json`),
     tides: await readJson(`${dir}live/tides.json`), state: await readJson(`${dir}state.json`),
   };
-  const rows = await validateGenerated({ files, now, fetchHourly: fetchNwsHourly, env: process.env });
+  const rows = await validateGenerated({ files, now, fetchHourly: fetchPageHourly, env: process.env });
   const table = formatRows(rows);
   console.log(table);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `### Generated output check\n\n\`\`\`\n${table}\n\`\`\`\n`).catch(() => {});

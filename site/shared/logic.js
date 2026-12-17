@@ -33,6 +33,25 @@ function level(value, rule) {
  * rain thresholds as the verdict. `worst` is the earliest slot at the highest non-zero level.
  * Returns { slots: [{ ...period, level: 0|1|2|null }], worst: { slot, cause: "wind"|"rain" } | null }.
  */
+export const BACKUP_HOURLY_URL = "https://api.open-meteo.com/v1/forecast?latitude=29.4612&longitude=-81.1292&hourly=wind_speed_10m,precipitation_probability&wind_speed_unit=mph&timezone=UTC&forecast_days=7";
+
+/** The NWS hourly feed, or the Open-Meteo model when NWS is unreachable or has not reissued in 6 hours. */
+export async function hourlyWithBackup(loadNws, loadJson, now = new Date()) {
+  let nws = null, failure = null;
+  try { nws = await loadNws(); } catch (error) { failure = error; }
+  if (nws && now - nws.updated <= 6 * 3600e3) return nws;
+  try {
+    const h = (await loadJson(BACKUP_HOURLY_URL)).hourly;
+    const periods = h.time.map((time, i) => {
+      const start = new Date(`${time}Z`);
+      return { start, end: new Date(+start + 3600e3), windMph: h.wind_speed_10m[i], rainPct: h.precipitation_probability[i] ?? null };
+    }).filter((p) => p.end > now && Number.isFinite(p.windMph));
+    if (periods.length >= 24) return { updated: new Date(+now), periods, backup: true };
+  } catch {}
+  if (failure) throw failure;
+  return nws;
+}
+
 export function nextHours(hourly, now, count = 6) {
   const slots = (hourly ?? []).filter((p) => p.end > now).slice(0, count).map((p) => {
     const w = level(p.windMph, RULES.wind), r = level(p.rainPct, RULES.rain);

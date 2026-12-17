@@ -105,3 +105,22 @@ console.log("audit regression tests passed");
   assert.deepEqual(nextHours(null, t0), { slots: [], worst: null });
 }
 console.log("next-hours tests passed");
+
+// Backup forecast: used only when NWS is old or unreachable.
+{
+  const { hourlyWithBackup } = await import("../site/shared/logic.js");
+  const { default: assert } = await import("node:assert/strict");
+  const now = new Date("2026-01-10T12:30:00Z");
+  const nws = (hoursOld) => async () => ({ updated: new Date(+now - hoursOld * 3600e3), periods: ["nws"] });
+  const time = Array.from({ length: 48 }, (_, i) => new Date(Date.UTC(2026, 0, 10, i)).toISOString().slice(0, 16));
+  const model = async () => ({ hourly: { time, wind_speed_10m: time.map(() => 8), precipitation_probability: time.map(() => 10) } });
+  const down = async () => { throw new Error("down"); };
+  assert.equal((await hourlyWithBackup(nws(5), model, now)).backup, undefined);
+  const used = await hourlyWithBackup(nws(7), model, now);
+  assert.equal(used.backup, true);
+  assert.equal(used.periods[0].start.toISOString(), "2026-01-10T12:00:00.000Z");
+  assert.equal((await hourlyWithBackup(down, model, now)).backup, true);
+  assert.deepEqual((await hourlyWithBackup(nws(7), down, now)).periods, ["nws"]);
+  await assert.rejects(hourlyWithBackup(down, down, now));
+  console.log("PASS: backup forecast is used only when NWS is old or unreachable");
+}
